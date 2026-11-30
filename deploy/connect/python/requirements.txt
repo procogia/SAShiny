@@ -1,0 +1,1 @@
+sashiny[shiny,saspy,upload,plotnine]==0.4.1

@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "locale": "en_US.UTF-8",
+  "metadata": {
+    "appmode": "python-shiny",
+    "entrypoint": "app:app"
+  },
+  "python": {
+    "version": "3.12.14",
+    "package_manager": {
+      "name": "pip",
+      "version": "26.2.1",
+      "package_file": "requirements.txt"
+    }
+  },
+  "environment": {
+    "python": {
+      "requires": "~=3.12.0"
+    }
+  },
+  "files": {
+    "requirements.txt": {
+      "checksum": "7fdfe90b045cad7d4373c4eb8264d6a5"
+    },
+    ".python-version": {
+      "checksum": "61939823fbcc7e8de3b61ab105331baf"
+    },
+    "README.md": {
+      "checksum": "2efbfb513914795142e7172e97744c59"
+    },
+    "app.py": {
+      "checksum": "e7ac7eb01d2eb3186cd88b95edfb9f75"
+    },
+    "examples/aml/cash_aggregation_tuning.sas": {
+      "checksum": "0abc445f8e7aa1d30365a280a20e59a2"
+    },
+    "examples/aml/cash_aggregation_tuning.sashiny.yml": {
+      "checksum": "32aafdbf1a415d9362d6e0856930fbd4"
+    },
+    "examples/aml/data/transactions.csv": {
+      "checksum": "4fa983ec4ddaa0b03b3c5b1e15b2a623"
+    },
+    "examples/forecasting/README.md": {
+      "checksum": "abf68a74053b26ae987664e4e36d4d6a"
+    },
+    "examples/forecasting/arima_forecast.sas": {
+      "checksum": "7b751fbc99ca0d9dc4437327b719674b"
+    },
+    "examples/forecasting/arima_forecast.sashiny.yml": {
+      "checksum": "7f5a8117232a49ae261c02797b6d5413"
+    },
+    "examples/forecasting/data/demo_rx_monthly.csv": {
+      "checksum": "e162ff550a96ca05c4d5a4fc4a71eb96"
+    },
+    "examples/general/cars_explorer.sas": {
+      "checksum": "b1a533c769a8b2fd3f3a5d0a242ea16b"
+    },
+    "examples/general/cars_explorer.sashiny.yml": {
+      "checksum": "b912a6b4cf99cd2c00dddc9e4bb67604"
+    },
+    "examples/pharma/ae_summary.sas": {
+      "checksum": "75d9ac8aa9dabf97e5236edb570a5daa"
+    },
+    "examples/pharma/ae_summary.sashiny.yml": {
+      "checksum": "16d5b77ce93280e1a0a580eeccb5c447"
+    },
+    "examples/pharma/data/adae.csv": {
+      "checksum": "c43ebd24661c1587f7616be730fa55a7"
+    },
+    "examples/pharma/data/adsl.csv": {
+      "checksum": "0293cabf9812adb1f19883cf829a63b3"
+    },
+    "examples/survival/README.md": {
+      "checksum": "bddc9d2d6ddd0ebf57d737ea8de2914f"
+    },
+    "examples/survival/data/adsl.csv": {
+      "checksum": "2d383232a1a82b20ccc46920649aef88"
+    },
+    "examples/survival/data/adtte.csv": {
+      "checksum": "3c2416396d04e773ff55282f9efac319"
+    },
+    "examples/survival/survival_analysis.sas": {
+      "checksum": "36e5aceab500c7e5f3f6ec99ff7cac44"
+    },
+    "examples/survival/survival_analysis.sashiny.yml": {
+      "checksum": "437e7fe9627e982037f3d460fc69a60a"
+    },
+    "examples/survival/survival_charts.py": {
+      "checksum": "11b1b5978f2142aabcddad12f8378eaa"
+    }
+  }
+}
