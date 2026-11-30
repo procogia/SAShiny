@@ -13,17 +13,9 @@
       "package_file": "requirements.txt"
     }
   },
-  "environment": {
-    "python": {
-      "requires": "~=3.12.0"
-    }
-  },
   "files": {
     "requirements.txt": {
       "checksum": "7fdfe90b045cad7d4373c4eb8264d6a5"
-    },
-    ".python-version": {
-      "checksum": "61939823fbcc7e8de3b61ab105331baf"
     },
     "README.md": {
       "checksum": "2efbfb513914795142e7172e97744c59"
