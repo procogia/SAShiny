@@ -1,0 +1,299 @@
+11                                                         The SAS System                      Monday, 30 November, 2026 08:12:00 PM
+
+164        
+165        /*---------------------------------------------------------------------------
+166          test_viya_backports.sas : conformance cases for COMPFUZZ_MISS and EXPM1.
+167        
+168          Include viya_backports.sas first, on either system; both runs must report
+169          "all N cases passed" for each function:
+170            SAS 9.4   : tests the FCMP backports.
+171            SAS Viya  : viya_backports.sas compiles nothing, so this tests the
+172                        expected values below against the real built-in functions.
+173        
+174          Expected values come from the Viya documentation. Cases whose names start
+175          with "undoc_" cover behaviour the documentation does not state; they are
+176          guesses until Viya confirms them. Cases whose names start with "obs94_"
+177          use the value SAS 9.4M9 COMPFUZZ returned where it differs from the
+178          documented formula: for fuzz >= 1 the threshold is fuzz * |scale| * 2**-53,
+179          half of the documented fuzz * |scale| * CONSTANT('MACEPS').
+180        
+181          The tables between "datalines;" and the closing ";" are also read by
+182          ../python/tests/test_reference.py; keep one case per line.
+183        ---------------------------------------------------------------------------*/
+184        
+185        /*---- COMPFUZZ_MISS ------------------------------------------------------*/
+186        data bp_cfm_cases;
+187          missing A B C D E F G H I J K L M N O P Q R S T U V W X Y Z _;
+188          length case $ 40;
+189          input case $ nargs v1 v2 fuzz scale expected;
+190          datalines;
+
+NOTE: The data set WORK.BP_CFM_CASES has 36 observations and 7 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              531.57k
+      OS Memory           15016.00k
+      Timestamp           2026-11-30 08:12:38 PM
+      Step Count                        3  Switch Count  3
+      Page Faults                       0
+      Page Reclaims                     87
+      Page Swaps                        0
+      Voluntary Context Switches        12
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           264
+      
+
+227        ;
+228        
+229        data bp_cfm_results;
+230          set bp_cfm_cases;
+231          select (nargs);
+232            when (2) got = %compfuzz_miss(v1, v2);
+233            when (3) got = %compfuzz_miss(v1, v2, fuzz);
+234            otherwise got = %compfuzz_miss(v1, v2, fuzz, scale);
+235          end;
+236          pass = (got = expected);
+237        run;
+
+NOTE: There were 36 observations read from the data set WORK.BP_CFM_CASES.
+NOTE: The data set WORK.BP_CFM_RESULTS has 36 observations and 9 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.01 seconds
+      memory              2123.68k
+      OS Memory           16044.00k
+      Timestamp           2026-11-30 08:12:38 PM
+      Step Count                        4  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     856
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           296
+      
+
+238        
+239        /* The %compfuzz_miss macro itself: arguments with commas, missing literals. */
+240        data bp_cfm_macro;
+241          length case $ 40;
+242          case = 'macro_expression_args';
+243          got = %compfuzz_miss(max(1, 0), min(2, 3)); expected = -1; pass = (got = expected); output;
+244          case = 'macro_special_literals';
+245          got = %compfuzz_miss(.A, ._); expected = 1; pass = (got = expected); output;
+246          case = 'macro_four_literals';
+247          got = %compfuzz_miss(100, 100.5, 0.01, 10); expected = -1; pass = (got = expected); output;
+248        run;
+
+NOTE: The data set WORK.BP_CFM_MACRO has 3 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              1669.07k
+      OS Memory           16172.00k
+      Timestamp           2026-11-30 08:12:38 PM
+      Step Count                        5  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     581
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      3
+      Block Input Operations            0
+      Block Output Operations           296
+      
+
+249        
+250        /*---- EXPM1 --------------------------------------------------------------*/
+251        /* Expected values: exp(x) - 1 computed to 200 bits, rounded to double.
+252           A result passes within 4 units of MACEPS, relative to the expected value. */
+253        data bp_expm1_cases;
+254          length case $ 40;
+255          input case $ x expected;
+256          datalines;
+
+NOTE: The data set WORK.BP_EXPM1_CASES has 19 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              521.45k
+      OS Memory           15784.00k
+      Timestamp           2026-11-30 08:12:38 PM
+      Step Count                        6  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     78
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           264
+      
+
+276        ;
+277        
+278        data bp_expm1_results;
+279          set bp_expm1_cases;
+280          got = expm1(x);
+281          if missing(expected) then pass = missing(got);
+282          else if expected = 0 then pass = (got = 0);
+283          else pass = (abs(got - expected) <= 4 * constant('MACEPS') * abs(expected));
+284          /* Also check against the documented inverse, LOG1PX, which SAS 9.4 has. */
+285          if not missing(got) and got > -1 then
+286            roundtrip_relerr = abs(log1px(got) - x) / max(abs(x), constant('SMALL'));
+287        run;
+
+NOTE: There were 19 observations read from the data set WORK.BP_EXPM1_CASES.
+NOTE: The data set WORK.BP_EXPM1_RESULTS has 19 observations and 6 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              1746.37k
+      OS Memory           16432.00k
+      Timestamp           2026-11-30 08:12:38 PM
+      Step Count                        7  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     583
+      Page Swaps                        0
+      Voluntary Context Switches        8
+      Involuntary Context Switches      1
+      Block Input Operations            0
+      Block Output Operations           296
+      
+
+288        
+289        /*---- Summary ------------------------------------------------------------*/
+290        %macro bp_report(ds, label);
+291          %local n nfail;
+292          %let n = 0;
+293          %let nfail = .;
+294          proc sql noprint;
+295            select count(*), sum(pass = 0) into :n trimmed, :nfail trimmed from &ds;
+296          quit;
+297          %if &n = 0 %then
+298            %put ERROR: BACKPORT TEST &label: no results, see the errors above.;
+299          %else %if &nfail = 0 %then
+300            %put NOTE: BACKPORT TEST &label: all &n cases passed.;
+301          %else %do;
+302            %put WARNING: BACKPORT TEST &label: &nfail of &n cases failed.;
+303            title "&label: failed cases";
+304            proc print data=&ds(where=(pass = 0)) noobs; run;
+305            title;
+306          %end;
+307        %mend bp_report;
+308        
+309        %bp_report(bp_cfm_results, COMPFUZZ_MISS)
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              5468.60k
+      OS Memory           20908.00k
+      Timestamp           2026-11-30 08:12:38 PM
+      Step Count                        8  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     126
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+NOTE: BACKPORT TEST COMPFUZZ_MISS: all 36 cases passed.
+310        %bp_report(bp_cfm_macro, COMPFUZZ_MISS macro)
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              5458.65k
+      OS Memory           20908.00k
+      Timestamp           2026-11-30 08:12:38 PM
+      Step Count                        9  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+NOTE: BACKPORT TEST COMPFUZZ_MISS macro: all 3 cases passed.
+311        %bp_report(bp_expm1_results, EXPM1)
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.01 seconds
+      system cpu time     0.00 seconds
+      memory              5458.65k
+      OS Memory           20908.00k
+      Timestamp           2026-11-30 08:12:38 PM
+      Step Count                        10  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     50
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+NOTE: BACKPORT TEST EXPM1: all 19 cases passed.
+312        
+313        title "All results";
+314        proc print data=bp_cfm_results noobs; run;
+
+NOTE: There were 36 observations read from the data set WORK.BP_CFM_RESULTS.
+NOTE: At least one W.D format was too small for the number to be printed. The decimal may be shifted by the "BEST" format.
+NOTE: The PROCEDURE PRINT printed page 1.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.01 seconds
+      memory              693.07k
+      OS Memory           15784.00k
+      Timestamp           2026-11-30 08:12:38 PM
+      Step Count                        11  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     91
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+315        proc print data=bp_expm1_results noobs; format x expected got best17.; run;
+
+NOTE: There were 19 observations read from the data set WORK.BP_EXPM1_RESULTS.
+NOTE: The PROCEDURE PRINT printed page 2.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      user cpu time       0.00 seconds
+      system cpu time     0.00 seconds
+      memory              536.34k
+      OS Memory           15784.00k
+      Timestamp           2026-11-30 08:12:38 PM
+      Step Count                        12  Switch Count  0
+      Page Faults                       0
+      Page Reclaims                     59
+      Page Swaps                        0
+      Voluntary Context Switches        0
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           0
+      
+
+316        title;
+317        
+318        
+319        
+320        
+12                                                         The SAS System                      Monday, 30 November, 2026 08:12:00 PM
+
+321        

@@ -1,0 +1,66 @@
+
+                                                            All results                    Monday, 30 November, 2026 08:12:00 PM   1
+
+               case                          nargs         v1         v2    fuzz    scale    expected    got    pass
+
+               equal                           2            1        1.0     .         .         0         0      1 
+               less                            2            1        2.0     .         .        -1        -1      1 
+               greater                         2            2        1.0     .         .         1         1      1 
+               negatives                       2           -5       -3.0     .         .        -1        -1      1 
+               zeros                           2            0        0.0     .         .         0         0      1 
+               within_default_fuzz             2            1        1.0     .         .         0         0      1 
+               outside_default_fuzz            2            1        1.0     .         .        -1        -1      1 
+               tiny_vs_zero                    2            0        0.0     .         .        -1        -1      1 
+               no_overflow                     2        1E308     -1E308     .         .         1         1      1 
+               relative_fuzz_within            3          100      100.5    0.01       .         0         0      1 
+               relative_fuzz_outside           3          100      102.0    0.01       .        -1        -1      1 
+               relative_fuzz_scale             4          100      100.5    0.01      10        -1        -1      1 
+               zero_fuzz_equal                 3            1        1.0    0.00       .         0         0      1 
+               zero_fuzz_one_ulp               3            1        1.0    0.00       .        -1        -1      1 
+               obs94_fuzz1_one_ulp             3            1        1.0    1.00       .        -1        -1      1 
+               obs94_fuzz1_5_one_ulp           3            1        1.0    1.50       .        -1        -1      1 
+               obs94_fuzz2_one_ulp             3            1        1.0    2.00       .         0         0      1 
+               obs94_fuzz2_scale1_one_ulp      4            1        1.0    2.00       1         0         0      1 
+               obs94_default_512_ulps          2            1        1.0     .         .         0         0      1 
+               obs94_default_513_ulps          2            1        1.0     .         .        -1        -1      1 
+               relative_fuzz_on_threshold      3            1        2.0    0.50       .         0         0      1 
+               regular_vs_number               2            .        1.0     .         .        -1        -1      1 
+               number_vs_regular               2            1         .      .         .         1         1      1 
+               special_vs_huge_negative        2            A     -1E308     .         .        -1        -1      1 
+               regular_vs_regular              2            .         .      .         .         0         0      1 
+               special_vs_same_special         2            A         A      .         .         0         0      1 
+               underscore_vs_regular           2            _         .      .         .        -1        -1      1 
+               regular_vs_special              2            .         A      .         .        -1        -1      1 
+               special_a_vs_b                  2            A         B      .         .        -1        -1      1 
+               special_z_vs_a                  2            Z         A      .         .         1         1      1 
+               underscore_vs_z                 2            _         Z      .         .        -1        -1      1 
+               z_vs_underscore                 2            Z         _      .         .         1         1      1 
+               missing_vs_number_fuzz          3            .        5.0    0.50       .        -1        -1      1 
+               special_b_vs_a_fuzz_scale       4            B         A     0.10       3         1         1      1 
+               undoc_missing_fuzz              4            1        2.0     .         .         .         .      1 
+               undoc_missing_pair_no_fuzz      3            .         .      .         .         0         0      1 
+
+                                                            All results                    Monday, 30 November, 2026 08:12:00 PM   2
+
+                                                                                                               roundtrip_
+          case                                          x             expected                  got    pass      relerr
+
+          doc_example                               1E-15                1E-15                1E-15      1     1.9722E-16
+          zero                                          0                    0                    0      1              0
+          tiny                                     1E-300               1E-300               1E-300      1              0
+          small_negative                           -1E-10    -9.9999999995E-11    -9.9999999995E-11      1              0
+          small_positive                          0.00001        0.00001000005        0.00001000005      1     1.6941E-16
+          small_negative_2                       -0.00001    -9.99995000017E-6    -9.99995000017E-6      1     1.6941E-16
+          tenth                                       0.1     0.10517091807564     0.10517091807564      1     6.9389E-16
+          minus_tenth                                -0.1    -0.09516258196404    -0.09516258196404      1     5.5511E-16
+          just_below_switch                          0.49     0.63231621995537     0.63231621995537      1     1.1329E-16
+          just_below_switch_negative                -0.49    -0.38737360581558    -0.38737360581558      1     1.1329E-16
+          at_switch                                   0.5     0.64872127070012     0.64872127070012      1              0
+          one                                           1     1.71828182845904     1.71828182845904      1              0
+          minus_one                                    -1    -0.63212055882856    -0.63212055882856      1              0
+          ten                                          10     22025.4657948067     22025.4657948067      1              0
+          large_negative                              -40                   -1                   -1      1              .
+          near_overflow                               700    1.01423205473E304    1.01423205473E304      1              0
+          underflow                                  -745                   -1                   -1      1              .
+          small_odd                                2.5E-8     2.50000003125E-8     2.50000003125E-8      1     1.3235E-16
+          missing                                       .                    .                    .      1              .
