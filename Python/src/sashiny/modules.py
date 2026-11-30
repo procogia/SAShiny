@@ -21,7 +21,6 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from types import MethodType
 from typing import Any
 
 from htmltools import HTMLDependency
@@ -441,12 +440,11 @@ def _offscreen_plotnine(plot: Any, dpi: int) -> Any:
     Set the dpi explicitly because the pre-attached figure is created outside
     plotnine's rcParams context.
 
-    Older plotnine releases create their figure in the facet instead of on
-    ggplot. Replace that factory on the copied facet and leave panel layout
-    to plotnine.
-
-    If plotnine has neither hook, log a warning (once per process) and return
-    ``plot`` unchanged, so a plotnine change cannot bring #171 back silently.
+    This relies on plotnine 0.15 or later (``ggplot._create_figure`` and
+    ``plotnine._mpl.gridspec.p9GridSpec``), the minimum of the ``plotnine``
+    extra. If they are missing, log a warning (once per plotnine version) and
+    return ``plot`` unchanged, so a plotnine change cannot bring #171 back
+    silently.
     """
     try:
         import plotnine  # noqa: PLC0415 - optional dependency
@@ -459,44 +457,19 @@ def _offscreen_plotnine(plot: Any, dpi: int) -> Any:
     if not isinstance(plot, ggplot):
         return plot
 
-    p9_gridspec: Any = None
-    if hasattr(plot, "_create_figure"):  # plotnine 0.15 and later
-        try:
-            from plotnine._mpl.gridspec import p9GridSpec  # noqa: PLC0415
-        except ImportError:
-            pass
-        else:
-            p9_gridspec = p9GridSpec
-    facet_factory = hasattr(getattr(plot, "facet", None), "_make_figure")  # plotnine 0.13, 0.14
-    if p9_gridspec is None and not facet_factory:
+    try:
+        from plotnine._mpl.gridspec import p9GridSpec  # noqa: PLC0415
+    except ImportError:
+        p9GridSpec = None
+    if p9GridSpec is None or not hasattr(plot, "_create_figure"):
         _warn_no_offscreen_hook(str(getattr(plotnine, "__version__", "unknown")))
         return plot
 
-    def agg_figure() -> Figure:
-        figure = Figure(dpi=dpi)
-        FigureCanvasAgg(figure)
-        return figure
-
     plot = copy.deepcopy(plot)
-    if p9_gridspec is not None:
-        figure = agg_figure()
-        plot.figure = figure
-        plot._gridspec = p9_gridspec(1, 1, figure)
-    else:
-        from matplotlib.gridspec import GridSpec  # noqa: PLC0415
-
-        # A previously drawn plot carries a shallow copy of its old figure.
-        # Rebuild it with the off-screen factory on this copy.
-        if hasattr(plot, "figure"):
-            del plot.figure
-
-        def facet_figure(facet: Any) -> tuple[Figure, GridSpec]:
-            figure = agg_figure()
-            return figure, GridSpec(facet.nrow, facet.ncol, figure=figure)
-
-        # save() deep-copies the plot again. A bound method follows the copy
-        # so the dimensions come from the facet that lays out the panels.
-        plot.facet._make_figure = MethodType(facet_figure, plot.facet)
+    figure = Figure(dpi=dpi)
+    FigureCanvasAgg(figure)
+    plot.figure = figure
+    plot._gridspec = p9GridSpec(1, 1, figure)
     return plot
 
 

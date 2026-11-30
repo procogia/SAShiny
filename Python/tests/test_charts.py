@@ -240,10 +240,9 @@ def test_plotnine_png_never_uses_pyplot(monkeypatch: pytest.MonkeyPatch, facet: 
 def test_plotnine_without_an_offscreen_hook_warns(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # If a plotnine release removes both hooks the fix relies on, the chart
-    # still renders (through pyplot, as before) but a warning says so, so #171
-    # cannot come back silently. plotnine 0.15 has no facet factory, so hiding
-    # ggplot._create_figure leaves neither hook.
+    # If a plotnine release removes the hook the fix relies on
+    # (ggplot._create_figure), the chart still renders (through pyplot, as
+    # before) but a warning says so, so #171 cannot come back silently.
     pytest.importorskip("plotnine")
     pytest.importorskip("shiny")
     from plotnine import ggplot  # noqa: PLC0415
@@ -251,8 +250,6 @@ def test_plotnine_without_an_offscreen_hook_warns(
     from sashiny import modules  # noqa: PLC0415 - needs the shiny extra
 
     plot = render_chart(_class_value(), _spec("scatter"), backend="plotnine")
-    if hasattr(plot.facet, "_make_figure"):
-        pytest.skip("this plotnine has a facet figure factory")
     monkeypatch.delattr(ggplot, "_create_figure")
     modules._warn_no_offscreen_hook.cache_clear()
     with caplog.at_level("WARNING", logger="sashiny.modules"):
