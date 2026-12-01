@@ -1,0 +1,148 @@
+9                                                          The SAS System                      Monday, 30 November, 2026 08:12:00 PM
+
+40         
+41         /*---------------------------------------------------------------------------
+42           viya_backports.sas : SAS Viya functions rebuilt for SAS 9.4 with PROC FCMP.
+43         
+44           EXPERIMENT. Not shipped with SAShiny. Written from the SAS Viya
+45           documentation only; see ../README.md for what has been verified.
+46         
+47           Functions
+48             COMPFUZZ_MISS(v1, v2 <, fuzz <, scale>>)   Viya: Mathematical
+49             EXPM1(x)                                    Viya: Mathematical, new in 2023.11
+50         
+51           Use: include this file, then call
+52             r = %compfuzz_miss(.A, 1);      (a macro: note the %)
+53             y = expm1(1e-15);
+54         
+55           The same program runs on both systems:
+56             SAS 9.4 : compiles the FCMP functions and adds them to CMPLIB.
+57                       %compfuzz_miss calls the FCMP function.
+58             SAS Viya: compiles nothing (Viya has both functions built in).
+59                       %compfuzz_miss calls the built-in COMPFUZZ_MISS.
+60         
+61           Why a macro for COMPFUZZ_MISS: the built-in takes 2, 3 or 4 arguments, but
+62           SAS 9.4 cannot call an FCMP VARARGS function from the DATA step with
+63           separate values (ERROR 707-185: Expecting array for argument 1). The macro
+64           counts the arguments and passes the count to a fixed-argument function.
+65         ---------------------------------------------------------------------------*/
+66         
+67         %macro bp_is_viya();
+68         %eval(%qsubstr(&sysvlong, 1, 1) = V)
+69         %mend bp_is_viya;
+70         
+71         %macro bp_define_backports();
+72         %if %bp_is_viya() %then %do;
+73           %put NOTE: viya_backports: SAS Viya detected, using the built-in functions.;
+74           %return;
+75         %end;
+76         
+77         proc fcmp outlib=work.viya_backports.functions;
+78         
+79           /* Rank of a missing value in SAS sort order:
+80              ._ = 0, . = 1, .A = 2, ..., .Z = 27.
+81              PUTN prints a special missing value as its letter (or "_"). A regular
+82              missing value prints as the MISSING= system option character, which is
+83              "." unless changed; anything that is not "_" or A-Z ranks as ".". */
+84           function bp_missrank(x);
+85             length c $ 1;
+86             c = putn(x, '1.');
+87             if c = '_' then return(0);
+88             if 'A' <= c <= 'Z' then return(rank(c) - 63);
+89             return(1);
+90           endsub;
+91         
+92           /* COMPFUZZ_MISS with an explicit argument count (2, 3 or 4), so that an
+93              omitted fuzz or scale is told apart from a missing one. Call it through
+94              the %compfuzz_miss macro. */
+95           function bp_compfuzz_miss(nargs, a, b, fuzz, scale);
+96             if missing(a) or missing(b) then do;
+97               /* All missing values sort below all nonmissing values. */
+98               if not missing(a) then return(1);
+99               if not missing(b) then return(-1);
+100              ra = bp_missrank(a);
+101              rb = bp_missrank(b);
+102              if ra < rb then return(-1);
+103              if ra > rb then return(1);
+104              return(0);
+105            end;
+106            /* Both nonmissing: the Viya documentation defines the result as COMPFUZZ's. */
+107            if nargs = 2 then return(compfuzz(a, b));
+108            if nargs = 3 then return(compfuzz(a, b, fuzz));
+109            return(compfuzz(a, b, fuzz, scale));
+110          endsub;
+111        
+112          /* EXPM1: exp(x) - 1, accurate near 0.
+113             For |x| < 0.5 this uses the method the Viya documentation cites
+114             (Higham, Accuracy and Stability of Numerical Algorithms, 2nd ed.):
+115               u = exp(x);  expm1 = x                        if u = 1
+116                            expm1 = (u - 1) * x / log(u)     otherwise
+117             The rounding errors of u - 1 and log(u) cancel. Away from 0, exp(x) - 1
+118             has no cancellation, and the guard keeps (u - 1) * x from overflowing. */
+119          function expm1(x);
+120            if missing(x) then return(.);
+121            if abs(x) >= 0.5 then return(exp(x) - 1);
+122            u = exp(x);
+123            if u = 1 then return(x);
+124            return((u - 1) * x / log(u));
+125          endsub;
+126        
+127        run;
+128        
+129        options append=(cmplib=(work.viya_backports));
+130        %mend bp_define_backports;
+131        
+132        %bp_define_backports()
+
+
+NOTE: Function expm1 saved to work.viya_backports.functions.
+NOTE: Function bp_compfuzz_miss saved to work.viya_backports.functions.
+NOTE: Function bp_missrank saved to work.viya_backports.functions.
+NOTE: PROCEDURE FCMP used (Total process time):
+      real time           0.02 seconds
+      user cpu time       0.02 seconds
+      system cpu time     0.00 seconds
+      memory              3293.29k
+      OS Memory           14888.00k
+      Timestamp           2026-11-30 08:12:37 PM
+      Step Count                        2  Switch Count  2
+      Page Faults                       0
+      Page Reclaims                     1207
+      Page Swaps                        0
+      Voluntary Context Switches        11
+      Involuntary Context Switches      0
+      Block Input Operations            0
+      Block Output Operations           928
+      
+
+133        
+134        /* %compfuzz_miss(v1, v2 <, fuzz <, scale>>): expands to an expression. */
+135        %macro compfuzz_miss(v1, v2, fuzz, scale);
+136        %local nargs;
+137        %if %length(%superq(v1)) = 0 or %length(%superq(v2)) = 0 %then %do;
+138          %put ERROR: %nrstr(%%)compfuzz_miss needs at least 2 arguments.;
+139          .
+140          %return;
+141        %end;
+142        %if %length(%superq(scale)) and %length(%superq(fuzz)) = 0 %then %do;
+143          %put ERROR: %nrstr(%%)compfuzz_miss: scale needs fuzz, as in the built-in.;
+144          .
+145          %return;
+146        %end;
+147        %let nargs = %eval(2 + (%length(%superq(fuzz)) > 0) + (%length(%superq(scale)) > 0));
+148        %if %bp_is_viya() %then %do;
+149          compfuzz_miss(&v1, &v2 %if &nargs >= 3 %then , &fuzz; %if &nargs = 4 %then , &scale;)
+150        %end;
+151        %else %do;
+152          bp_compfuzz_miss(&nargs, &v1, &v2,
+153            %if &nargs >= 3 %then &fuzz; %else .;,
+154            %if &nargs = 4 %then &scale; %else .;)
+155        %end;
+156        %mend compfuzz_miss;
+157        
+158        
+159        
+160        
+10                                                         The SAS System                      Monday, 30 November, 2026 08:12:00 PM
+
+161        
