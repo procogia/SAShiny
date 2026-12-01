@@ -59,6 +59,9 @@ class _InSessionSAS:
 
     ``submit`` routes the log and listing to files in WORK (``PROC PRINTTO`` and
     ``ODS HTML5``) and reads them back, because the callback does not return them.
+    PROC PYTHON runs on the SAS compute server, so WORK files are read from the
+    local disk; every such access goes through ``_read``, ``_remove`` and
+    ``download``, so a test harness can reach a remote WORK folder instead.
     """
 
     def __init__(self, sas: Any) -> None:
@@ -85,17 +88,44 @@ class _InSessionSAS:
         work = self.workpath()
         log = work / f"_sashiny_{n}.log"
         lst = work / f"_sashiny_{n}.html"
+        html = results.upper() == "HTML"
+        before: list[str] = []
         head = [f'proc printto log="{log}" new; run;']
-        tail = []
-        if results.upper() == "HTML":
-            head.append(f'ods html5 file="{lst}" options(bitmap_mode="inline");')
-            tail.append("ods html5 close;")
-        tail.append("proc printto; run;")
-        self.sas.submit("\n".join([*head, code, *tail]) + "\n")
-        out = {"LOG": _read_text(log), "LST": _read_text(lst) if results.upper() == "HTML" else ""}
+        tail = ["proc printto; run;"]
+        after: list[str] = []
+        if html:
+            # ODS Graphics writes an image for every open destination. LISTING
+            # writes to the job's current directory, which may be read-only, so
+            # it is closed for the run (as saspy does) and reopened only if it was
+            # open. gpath keeps this destination's images in WORK; the id closes
+            # only this destination, never one the caller opened.
+            before += [
+                "proc sql noprint; select count(*) into :_sashiny_listing trimmed",
+                "  from dictionary.destinations where upcase(destination) = 'LISTING'; quit;",
+                "ods listing close;",
+            ]
+            head.append(
+                f'ods html5 (id=sashiny) file="{lst}" gpath="{work}" '
+                'options(bitmap_mode="inline") device=svg; ods graphics on / outputfmt=png;'
+            )
+            tail.insert(0, "ods html5 (id=sashiny) close;")
+            after += [
+                "%if &_sashiny_listing > 0 %then %do; ods listing; %end;",
+                "%symdel _sashiny_listing / nowarn;",
+            ]
+        self.sas.submit("\n".join([*before, *head, code, *tail, *after]) + "\n")
+        out = {"LOG": self._read(log), "LST": self._read(lst) if html else ""}
         for path in (log, lst):
-            path.unlink(missing_ok=True)
+            self._remove(path)
         return out
+
+    def _read(self, path: Path) -> str:
+        """Return the text of a WORK file, or ``""`` if it does not exist."""
+        return _read_text(path)
+
+    def _remove(self, path: Path) -> None:
+        """Delete a WORK file the engine created, if it exists."""
+        path.unlink(missing_ok=True)
 
     def sd2df(self, table: str, libref: str = "WORK", dsopts: dict[str, Any] | None = None) -> Any:
         options = []
@@ -111,8 +141,19 @@ class _InSessionSAS:
             return None
 
     def df2sd(self, df: Any, table: str, libref: str, datetimes: dict[str, str]) -> None:
-        # The callback has no datetimes option; SAS infers date/datetime columns.
+        # The callback has no datetimes option and writes dates as SAS datetimes.
+        # Convert the date and time columns as saspy does, so a program sees the
+        # same values as with the saspy engine (dates, not seconds since 1960).
         self.sas.df2sd(df, f"{libref}.{table}")
+        part = {"date": ("datepart", "E8601DA."), "time": ("timepart", "E8601TM.")}
+        cols = [(_name_literal(c), *part[k]) for c, k in datetimes.items() if k in part]
+        if cols:
+            name = f"{libref}.{table}"
+            self.submit(
+                f"data {name}; set {name};\n"
+                + "".join(f"  {c} = {fn}({c}); format {c} {fmt};\n" for c, fn, fmt in cols)
+                + "run;"
+            )
 
     def download(self, localfile: str, remotefile: str, overwrite: bool = True) -> dict[str, Any]:
         source = Path(remotefile)
@@ -123,6 +164,11 @@ class _InSessionSAS:
 
     def endsas(self) -> None:
         """Never end the parent SAS session."""
+
+
+def _name_literal(name: str) -> str:
+    """Return a column name as a SAS name literal (``'name'n``)."""
+    return "'" + name.replace("'", "''") + "'n"
 
 
 def _read_text(path: Path) -> str:
@@ -143,6 +189,8 @@ class ProcPythonEngine(SaspyEngine):
 
     name = "procpython"
     version = __version__
+    #: How the engine reaches the callback and WORK files; a test harness may replace it.
+    adapter: type[_InSessionSAS] = _InSessionSAS
 
     def __init__(self, sas: Any, *, license_ack: bool | None = None, own_session: bool = False):
         """Wrap the PROC PYTHON ``SAS`` object; nothing is submitted until the first run."""
@@ -174,7 +222,7 @@ class ProcPythonEngine(SaspyEngine):
         if self._sas is None:
             if not license_acknowledged(self.license_ack):
                 raise LicenseError(LICENSE_MESSAGE)
-            self._sas = _InSessionSAS(self._callback)
+            self._sas = self.adapter(self._callback)
             self._sas.submit(SESSION_SETUP_CODE, results="TEXT")
         return self._sas
 
