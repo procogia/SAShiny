@@ -49,4 +49,17 @@ them with saspy:
 cd Python && SASHINY_LIVE=1 SASHINY_PROFILE=viya SASHINY_PROCPYTHON_OUT=<folder> \
   uv run --extra saspy pytest tests/live/test_procpython_live.py
 ```
+
+Without a SAS system that has PROC PYTHON, `tests/live/test_procpython_bridge_live.py` drives the
+unchanged in-session engine over a saspy session (`tests/live/saspy_bridge.py`). The callback
+returns no log, as in PROC PYTHON, so the engine's own `PROC PRINTTO` and `ODS HTML5` capture, the
+§6.2 reset, uploads and downloads all run on real SAS. Each result is compared with the saspy
+engine. It cannot check the real callback object, reading WORK from local disk, lockdown or
+`endsas`; those still need `probe.sas`. The two forecasting scenarios are expected failures: that
+program resets `PROC PRINTTO` itself, which ends the in-session log capture (spec §6.6).
+
+```sh
+cd Python && SASHINY_LIVE=1 SASHINY_PROFILE=oda uv run --extra saspy --extra upload \
+  pytest tests/live/test_procpython_bridge_live.py -v
+```
 Mock-engine tests prove wiring only; they are never live acceptance.

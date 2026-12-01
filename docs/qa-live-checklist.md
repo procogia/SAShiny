@@ -34,5 +34,6 @@ ids, timings, log excerpts without secrets). Open an issue for every failure and
 | 18 | PROC PYTHON on 9.4M9 (#147) | Repeat check 16 on SAS 9.4M9 with the PROC PYTHON hot fix, if available | Python | Igor | SAS 9.4M9 | | | |
 | 19 | Versions (#148) | `sas_info()` and `sashiny.info()` on the released 0.3.1 packages print the same spec release | R + Python | Igor | none | | | |
 | 20 | LLM tools experiment (#145) | `experiments/sashiny-tools` demo answers a price question, and every answer quotes a `run_id` found in the SAS log | R + Python | Shreya | ODA `us1` | | | |
+| 21 | PROC PYTHON engine via saspy bridge (#128) | `tests/live/test_procpython_bridge_live.py`: every demo scenario and 5 fixture contracts through the in-session engine match saspy; refused reset, caller's WORK kept, `ERROR` in log, own `PROC PRINTTO`, timeout | Python | Igor | ODA `us1` | verified | 2026-12-01 | SAS 9.04.01M9P060525: 20 passed, 2 expected failures (both forecasting scenarios: the program resets `PROC PRINTTO`, #191), 18 min. Found and fixed: no ODS Graphics images (LISTING wrote to a read-only directory), uploaded dates arrived as datetimes. Does not cover the real `SAS` callback, lockdown or `endsas` (checks 16–17). |
 
-Ten checks each. Commands for checks 1, 2, 16 and 17 are in `CONTRIBUTING.md` ("Live checks").
+Commands for checks 1, 2, 16, 17 and 21 are in `CONTRIBUTING.md` ("Live checks").
