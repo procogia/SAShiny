@@ -49,6 +49,21 @@ resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
+// The vault is the host name's first label in the secret URI (https://<vault>.vault.azure.net/...).
+resource vault 'Microsoft.KeyVault/vaults@2023-07-01' existing = {
+  name: split(split(sasUserSecretUri, '/')[2], '.')[0]
+}
+
+resource secretsUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(vault.id, identity.id, 'keyvaultsecretsuser')
+  scope: vault
+  properties: {
+    principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')
+  }
+}
+
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: '${appName}-logs'
   location: location
@@ -88,6 +103,7 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
   }
   dependsOn: [
     acrPull
+    secretsUser
   ]
   properties: {
     managedEnvironmentId: env.id

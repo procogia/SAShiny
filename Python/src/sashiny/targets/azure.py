@@ -116,6 +116,30 @@ def bicep(ctx: _Context) -> str:
         "  }",
         "}",
         "",
+    ]
+    if secrets:
+        # Azure resolves Key Vault references while it creates the app, so the
+        # identity must be able to read the secrets before that (#185).
+        out += [
+            "// The vault is the host name's first label in the secret URI"
+            " (https://<vault>.vault.azure.net/...).",
+            "resource vault 'Microsoft.KeyVault/vaults@2023-07-01' existing = {",
+            f"  name: split(split({_secret_param(secrets[0])}, '/')[2], '.')[0]",
+            "}",
+            "",
+            "resource secretsUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {",
+            "  name: guid(vault.id, identity.id, 'keyvaultsecretsuser')",
+            "  scope: vault",
+            "  properties: {",
+            "    principalId: identity.properties.principalId",
+            "    principalType: 'ServicePrincipal'",
+            "    roleDefinitionId: subscriptionResourceId("
+            "'Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')",
+            "  }",
+            "}",
+            "",
+        ]
+    out += [
         "resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {",
         "  name: '${appName}-logs'",
         "  location: location",
@@ -155,6 +179,7 @@ def bicep(ctx: _Context) -> str:
         "  }",
         "  dependsOn: [",
         "    acrPull",
+        *(["    secretsUser"] if secrets else []),
         "  ]",
         "  properties: {",
         "    managedEnvironmentId: env.id",
@@ -287,9 +312,14 @@ def _guide(ctx: _Context, name: str, subnet: str | None) -> str:
             "--value <sas-password>",
             "```",
             "",
-            f"Grant the app's managed identity (`{name}-id`, created by the template) the",
-            '"Key Vault Secrets User" role on the vault after the first deployment, then restart'
-            " the revision.",
+            f"The template gives the app's managed identity (`{name}-id`) the",
+            '"Key Vault Secrets User" role on this vault, so both secrets must be in it. The vault'
+            " must be in",
+            "the deployment's resource group and use the Azure RBAC permission model. The deployer"
+            " needs",
+            'permission to assign roles: Owner, or Contributor plus "Role Based Access Control'
+            ' Administrator"',
+            'limited to `AcrPull` and "Key Vault Secrets User".',
             "",
         ]
     secret_args = (

@@ -274,6 +274,8 @@ test_that("azure output for an ssh profile has no secrets", {
   bicep <- paste(readLines(file.path(res$out_dir, "infra", "main.bicep")), collapse = "\n")
   expect_false(grepl("secrets:", bicep, fixed = TRUE))
   expect_false(grepl("SecretUri", bicep, fixed = TRUE))
+  expect_false(grepl("Microsoft.KeyVault", bicep, fixed = TRUE))
+  expect_false(grepl("secretsUser", bicep, fixed = TRUE))
   guide <- paste(readLines(file.path(res$out_dir, "deploy-azure.md")), collapse = "\n")
   expect_false(grepl("keyvault", guide, fixed = TRUE))
 })
