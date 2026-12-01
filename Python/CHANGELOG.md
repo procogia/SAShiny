@@ -7,6 +7,7 @@ All notable changes to the Python library are documented here. The format follow
 ## [Unreleased]
 
 ### Added
+
 - A fifth demo track, **Survival** (`examples/survival`): progression-free survival
   in a simulated two-arm cancer trial (ADSL + ADTTE), with Kaplan-Meier curves,
   median and landmark survival and log-rank or Wilcoxon tests (`PROC LIFETEST`), Cox
@@ -18,6 +19,24 @@ All notable changes to the Python library are documented here. The format follow
   demo scenarios and live tests include the new track.
   The forest plot uses a chart render callback (`survival_charts.py`) for CI bars and a
   log axis.
+
+### Changed
+
+- The `plotnine` extra now requires plotnine 0.15 or later (was 0.13). plotnine 0.13 and
+  0.14 do not import with matplotlib 3.11, which `pip install "sashiny[plotnine]"` installs,
+  and the worker-thread fix below relies on plotnine 0.15's figure creation. plotnine 0.15
+  needs Python 3.10 or later, like sashiny.
+
+### Fixed
+
+- plotnine charts render on worker threads on Windows and macOS (#171). They were saved
+  through `pyplot.figure()`, which uses matplotlib's default GUI backend (`TkAgg` on Windows,
+  `macosx` on macOS); that backend only works on the main thread, while Shiny and Streamlit
+  draw charts on worker threads. On Windows the process crashed, and on macOS every chart
+  failed with `RuntimeError`. Charts are now drawn on an off-screen Agg figure, still 8 x 6 in
+  at 150 dpi. The app's global matplotlib backend and the caller's plot object are not
+  changed. If a plotnine release no longer offers the figure hook this relies on, a warning is
+  logged once and charts fall back to the old behaviour.
 
 ## [0.4.1] - 2026-11-22
 

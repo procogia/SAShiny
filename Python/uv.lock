@@ -3943,7 +3943,7 @@ requires-dist = [
     { name = "pandas", marker = "extra == 'plotly'", specifier = ">=2.0" },
     { name = "pandas", marker = "extra == 'upload'", specifier = ">=2.0" },
     { name = "plotly", marker = "extra == 'plotly'", specifier = ">=5.18" },
-    { name = "plotnine", marker = "extra == 'plotnine'", specifier = ">=0.13" },
+    { name = "plotnine", marker = "extra == 'plotnine'", specifier = ">=0.15" },
     { name = "pyreadstat", marker = "extra == 'upload'", specifier = ">=1.2" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5" },
