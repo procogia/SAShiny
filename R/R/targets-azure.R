@@ -103,6 +103,33 @@
     "  }",
     "}",
     "",
+    # Azure resolves Key Vault references while it creates the app, so the
+    # identity must be able to read the secrets before that (#185).
+    if (length(secrets)) {
+      c(
+        paste0(
+          "// The vault is the host name's first label in the secret URI",
+          " (https://<vault>.vault.azure.net/...)."
+        ),
+        "resource vault 'Microsoft.KeyVault/vaults@2023-07-01' existing = {",
+        sprintf("  name: split(split(%s, '/')[2], '.')[0]", .sashiny_az_secret_param(secrets[[1]])),
+        "}",
+        "",
+        "resource secretsUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {",
+        "  name: guid(vault.id, identity.id, 'keyvaultsecretsuser')",
+        "  scope: vault",
+        "  properties: {",
+        "    principalId: identity.properties.principalId",
+        "    principalType: 'ServicePrincipal'",
+        paste0(
+          "    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions',",
+          " '4633458b-17de-408a-b874-0445c86b69e6')"
+        ),
+        "  }",
+        "}",
+        ""
+      )
+    },
     "resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {",
     "  name: '${appName}-logs'",
     "  location: location",
@@ -142,6 +169,7 @@
     "  }",
     "  dependsOn: [",
     "    acrPull",
+    if (length(secrets)) "    secretsUser",
     "  ]",
     "  properties: {",
     "    managedEnvironmentId: env.id",
@@ -292,11 +320,20 @@
       ),
       "```",
       "",
-      sprintf("Grant the app's managed identity (`%s-id`, created by the template) the", name),
+      sprintf("The template gives the app's managed identity (`%s-id`) the", name),
       paste0(
-        "\"Key Vault Secrets User\" role on the vault after the first deployment, then restart",
-        " the revision."
+        "\"Key Vault Secrets User\" role on this vault, so both secrets must be in it. The vault",
+        " must be in"
       ),
+      paste0(
+        "the deployment's resource group and use the Azure RBAC permission model. The deployer",
+        " needs"
+      ),
+      paste0(
+        "permission to assign roles: Owner, or Contributor plus \"Role Based Access Control",
+        " Administrator\""
+      ),
+      "limited to `AcrPull` and \"Key Vault Secrets User\".",
       ""
     )
   }

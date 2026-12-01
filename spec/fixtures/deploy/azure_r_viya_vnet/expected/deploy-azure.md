@@ -16,8 +16,11 @@ az keyvault secret set --vault-name <key-vault> --name sashiny-sas-user --value 
 az keyvault secret set --vault-name <key-vault> --name sashiny-sas-password --value <sas-password>
 ```
 
-Grant the app's managed identity (`sas-reports-id`, created by the template) the
-"Key Vault Secrets User" role on the vault after the first deployment, then restart the revision.
+The template gives the app's managed identity (`sas-reports-id`) the
+"Key Vault Secrets User" role on this vault, so both secrets must be in it. The vault must be in
+the deployment's resource group and use the Azure RBAC permission model. The deployer needs
+permission to assign roles: Owner, or Contributor plus "Role Based Access Control Administrator"
+limited to `AcrPull` and "Key Vault Secrets User".
 
 ## 2. Build the image in your registry
 

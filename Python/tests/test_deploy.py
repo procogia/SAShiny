@@ -254,6 +254,8 @@ def test_azure_ssh_profile_has_no_secrets(tmp_path: Path) -> None:
     bicep = (res.out_dir / "infra" / "main.bicep").read_text(encoding="utf-8")
     assert "secrets:" not in bicep
     assert "SecretUri" not in bicep
+    assert "Microsoft.KeyVault" not in bicep
+    assert "secretsUser" not in bicep
     assert "keyvault" not in (res.out_dir / "deploy-azure.md").read_text(encoding="utf-8")
 
 

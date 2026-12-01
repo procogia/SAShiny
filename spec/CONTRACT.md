@@ -827,16 +827,25 @@ The template:
 - sets single-revision mode and min replicas 1, with 2 vCPU and 4 GiB per replica;
 - pulls the image from an existing Azure Container Registry with a user-assigned managed identity
   that has the `AcrPull` role;
+- when the profile has secrets, gives the same identity the "Key Vault Secrets User" role
+  (`4633458b-17de-408a-b874-0445c86b69e6`) on the Key Vault that holds them, and makes the Container
+  App depend on both role assignments, because Azure resolves Key Vault references while it creates
+  the app;
 - adds a Log Analytics workspace.
 
 The plain environment of §6.8 is written as container `env` values. Each secret name maps to a
 Container App secret (lower case, `_` becomes `-`, for example `SASHINY_SAS_USER` →
 `sashiny-sas-user`) that references a Key Vault secret URI. The URI is a template parameter with no
-default (`sasUserSecretUri`, `sasPasswordSecretUri`), and the managed identity reads it. With
-`infrastructure_subnet_id`, the environment gets `vnetConfiguration.infrastructureSubnetId`.
+default (`sasUserSecretUri`, `sasPasswordSecretUri`), and the managed identity reads it. The vault
+is the host name's first label in `sasUserSecretUri` (`https://<vault>.vault.azure.net/...`); both
+secrets must be in that vault, the vault must be in the deployment's resource group and use the
+Azure RBAC permission model. The deployer needs permission to create both role assignments (for
+example Owner, or Contributor plus "Role Based Access Control Administrator" limited to `AcrPull`
+and "Key Vault Secrets User"); `deploy-azure.md` says so. With `infrastructure_subnet_id`, the
+environment gets `vnetConfiguration.infrastructureSubnetId`.
 
-For an SSH profile there are no secrets, so the `secrets` block and the secret URI parameters are
-left out. `main.parameters.json` is a standard deployment parameters file that sets only the
+For an SSH profile there are no secrets, so the `secrets` block, the secret URI parameters and the
+Key Vault role assignment are left out. `main.parameters.json` is a standard deployment parameters file that sets only the
 non-secret parameters the options determine: `appName`, `port`, `maxReplicas` and, when given,
 `infrastructureSubnetId`. The deployer supplies the rest on the command line: `acrName`, `imageTag`
 and the secret URIs. `deploy-azure.md` lists the exact commands with placeholders. The exact bytes are
