@@ -21,8 +21,13 @@ from fakesas import FakeSAS
 from sashiny.engines.procpython import DEAD_MESSAGE, RESET_REFUSED
 
 FIX = repo_root() / "spec" / "fixtures" / "contracts" / "valid"
+_LISTING = re.compile(
+    r"proc sql noprint; select count\(\*\) into :_sashiny_listing.*?ods listing close;\n"
+    r"|%if &_sashiny_listing.*?%end;\n%symdel _sashiny_listing / nowarn;",
+    re.DOTALL,
+)
 _PRINTTO = re.compile(r'proc printto log="([^"]+)" new; run;')
-_ODS = re.compile(r'ods html5 file="([^"]+)"')
+_ODS = re.compile(r'ods html5 \(id=sashiny\) file="([^"]+)"[^;]*; ods graphics on / outputfmt=png;')
 
 
 class FakeCallback:
@@ -47,7 +52,10 @@ class FakeCallback:
         body = code
         for pat in (_PRINTTO, _ODS):
             body = pat.sub("", body)
-        body = body.replace("ods html5 close;", "").replace("proc printto; run;", "").strip()
+        for tail in ("ods html5 (id=sashiny) close;", "proc printto; run;"):
+            body = body.replace(tail, "")
+        body = _LISTING.sub("", body)
+        body = body.strip()
         out = self.inner.submit(body, results="HTML" if lst else "TEXT")
         if "SASHINY-PATH=" in body:
             out["LOG"] = out["LOG"].replace("/sas/work", str(self.work))
@@ -127,8 +135,19 @@ def test_own_session_runs_the_reset_and_reads_the_log(tmp_path: Path) -> None:
     assert "WARNING: Something odd." in res.log
     assert any("proc datasets library=work kill" in c.lower() for c in cb.submitted)
     main = next(c for c in cb.submitted if "SASHINY-BEGIN run=" in c)
-    assert main.startswith('proc printto log="')
-    assert 'ods html5 file="' in main
+    assert main.startswith("proc sql noprint; select count(*) into :_sashiny_listing")
+    assert 'ods html5 (id=sashiny) file="' in main
+    assert f'gpath="{tmp_path}"' in main
+    lines = main.rstrip().splitlines()
+    assert lines.index("ods listing close;") < lines.index(
+        next(x for x in lines if "printto log=" in x)
+    )
+    assert lines[-4:] == [
+        "ods html5 (id=sashiny) close;",
+        "proc printto; run;",
+        "%if &_sashiny_listing > 0 %then %do; ods listing; %end;",
+        "%symdel _sashiny_listing / nowarn;",
+    ]
 
 
 def test_error_in_log_is_an_error(tmp_path: Path) -> None:
@@ -191,3 +210,42 @@ def test_public_entry_points_accept_it_but_pools_do_not(
     assert check_engine(eng) is eng
     with pytest.raises(TypeError, match="cannot be pooled"):
         sashiny.Pool(eng)
+
+
+def test_work_file_access_goes_through_the_adapter(tmp_path: Path) -> None:
+    """Every WORK file read and delete goes through the adapter (the saspy bridge relies on it)."""
+    from sashiny.engines.procpython import ProcPythonEngine, _InSessionSAS  # noqa: PLC0415
+
+    seen: dict[str, list[Path]] = {"read": [], "remove": []}
+
+    class Recording(_InSessionSAS):
+        def _read(self, path: Path) -> str:
+            seen["read"].append(path)
+            return super()._read(path)
+
+        def _remove(self, path: Path) -> None:
+            seen["remove"].append(path)
+            super()._remove(path)
+
+    class Engine(ProcPythonEngine):
+        adapter = Recording
+
+    res = Engine(FakeCallback(tmp_path), license_ack=True, own_session=True).run(
+        _contract("minimal"), {}
+    )
+    assert res.status == "success", res.metadata
+    assert seen["read"]
+    assert all(p.parent == tmp_path for p in seen["read"] + seen["remove"])
+    assert not list(tmp_path.glob("_sashiny_*"))
+
+
+def test_uploaded_date_columns_become_sas_dates(tmp_path: Path) -> None:
+    """The callback's df2sd writes datetimes; the engine converts date columns as saspy does."""
+    cb = FakeCallback(tmp_path)
+    eng = sashiny.connect_in_session(cb, license_ack=True, own_session=True)
+    res = eng.run(_contract("dataset"), {}, uploads={"adsl": True})
+    assert res.status == "success", res.metadata
+    step = next(c for c in cb.submitted if "datepart(" in c)
+    assert "data work.adsl; set work.adsl;" in step
+    assert "'TRTSDT'n = datepart('TRTSDT'n); format 'TRTSDT'n E8601DA.;" in step
+    assert "'AGE'n" not in step

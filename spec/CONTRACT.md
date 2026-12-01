@@ -464,8 +464,12 @@ a replay of a recording of such a run (see *Two more backends* below). Exactly t
 an engine that submits through the `SAS` object PROC PYTHON injects into its Python session. It runs
 in batch only (no Shiny server inside PROC PYTHON). Each main submission is wrapped in
 `PROC PRINTTO LOG=` and `ODS HTML5 FILE=` files in the WORK directory, which the engine reads back as
-the log and the listing; the run status (§6.5) is parsed from that log exactly as for saspy. Downloads
-are read from the WORK directory on disk. Because the run shares the user's SAS session, the §6.2 reset
+the log and the listing; ODS Graphics images are written to the WORK directory too (`GPATH=`), because
+the job's current directory may be read-only, and the engine closes only the ODS destination it opened.
+A program that resets `PROC PRINTTO` itself ends this capture, so the end marker never reaches the
+captured log and the run is an `error`; such programs cannot run in-session. The run status (§6.5) is
+parsed from the captured log exactly as for saspy. Uploaded `date` and `time` columns (§7) are converted
+to SAS dates and times after the upload, as with saspy. Downloads are read from the WORK directory on disk. Because the run shares the user's SAS session, the §6.2 reset
 (which empties WORK and deletes macro variables) is allowed only with `own_session = True`, which
 confirms that the SAS job exists only for this run; a contract with `reset_work: true` (the default) on
 an engine without `own_session = True` returns an error result and submits nothing. SAShiny cannot fully
