@@ -160,3 +160,33 @@ test_that("xlsx and xpt uploads are read", {
     expect_error(.sashiny_read_upload(.sashiny_upload_file(bad), upload_spec), "could not read")
   )
 })
+
+test_that("a malformed xlsx is one upload error in any language (#187)", {
+  skip_if_not_installed("openxlsx")
+  skip_if_not_installed("withr")
+  withr::local_language("de")
+  unzip_failed <- gettextf("error %d in extracting from zip file", 1L, domain = "R-utils")
+  skip_if(startsWith(unzip_failed, "error"), "German R messages are not available here")
+  bad <- tempfile(fileext = ".xlsx")
+  writeLines("not a workbook", bad)
+  expect_no_warning(
+    expect_error(
+      .sashiny_read_upload(.sashiny_upload_file(bad), upload_spec),
+      paste0("could not read ", basename(bad), ": ", unzip_failed),
+      fixed = TRUE,
+      class = "sashiny_upload_error"
+    )
+  )
+})
+
+test_that("warnings from a good upload still reach the caller (#187)", {
+  upload <- .sashiny_upload_file(tempfile(fileext = ".csv"))
+  local_mocked_bindings(.sashiny_check_upload = function(...) invisible(NULL))
+  local_mocked_bindings(.sashiny_read_file = function(upload) {
+    warning("reader note")
+    list(df = data.frame(USUBJID = "S1", AGE = 50, TRTSDT = as.Date("2024-03-01")),
+         all_text = FALSE)
+  })
+  expect_warning(read <- .sashiny_read_upload(upload, upload_spec), "reader note", fixed = TRUE)
+  expect_identical(read$df$USUBJID, "S1")
+})
