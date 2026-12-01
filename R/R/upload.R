@@ -287,21 +287,27 @@
 #' @noRd
 .sashiny_read_upload <- function(upload, spec) {
   .sashiny_check_upload(upload, spec)
+  # Readers often warn before they fail (openxlsx warns while unzipping a
+  # malformed workbook, then errors). Hold every warning without matching its
+  # text, which R translates (#187): a failed read reports the first warning as
+  # the cause, plus the error when it differs; a good read re-raises them.
+  warned <- character()
   read <- tryCatch(withCallingHandlers(.sashiny_read_file(upload),
     warning = function(w) {
-      # openxlsx first warns while unzipping a malformed workbook. Report the
-      # extraction failure through the same upload error path as reader errors.
-      if (identical(tolower(tools::file_ext(upload$name)), "xlsx") &&
-          grepl("in extracting from zip file", conditionMessage(w), fixed = TRUE)) {
-        stop(conditionMessage(w), call. = FALSE)
-      }
+      warned <<- c(warned, conditionMessage(w))
+      invokeRestart("muffleWarning")
     }
   ),
     sashiny_upload_error = function(e) stop(e),
     error = function(e) {
-      .sashiny_upload_error("could not read ", upload$name, ": ", conditionMessage(e))
+      why <- conditionMessage(e)
+      if (length(warned) && !identical(warned[[1]], why)) {
+        why <- paste0(warned[[1]], " (", why, ")")
+      }
+      .sashiny_upload_error("could not read ", upload$name, ": ", why)
     }
   )
+  for (w in warned) warning(w, call. = FALSE)
   df <- read$df
   names(df) <- .sashiny_sanitize_names(names(df))
   by_upper <- stats::setNames(names(df), toupper(names(df)))
