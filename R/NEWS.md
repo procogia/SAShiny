@@ -1,4 +1,6 @@
-# SAShiny (development version)
+# SAShiny 0.4.2
+
+Fixes the CRAN check ERROR of 0.4.1 with haven 2.6.0 (spec release 1.8).
 
 ## Bug fixes
 
@@ -6,6 +8,22 @@
   that haven 2.6.0 adds to every column, and no longer emit haven's
   `zap_formats()` deprecation warning. With haven 2.6.0 this failed the
   upload tests on every CRAN check flavour (#195).
+* A run on a 'SAS' session that saspy returns dead now fails promptly with
+  the startup diagnostic, and the next run opens a fresh session (#183, #178).
+  Before, the run waited until its timeout.
+* A malformed Excel upload is reported as a clear upload error without an
+  unzip warning (#172).
+
+## Deployment
+
+* For ODA, the generated egress now includes the workspace session ports
+  TCP 8800-8999 after the IOM login port 8591 (#177). The Snowflake targets
+  keep only the single-port endpoints until port ranges are verified there
+  (#188).
+* The `aws_ecs_express` target has new options `role_name_prefix`,
+  `permissions_boundary` and `public_ip` (tasks in public subnets, for VPCs
+  without a NAT gateway), and declares a container health check that uses the
+  image's own probe (#179, #180).
 
 ## Demo
 

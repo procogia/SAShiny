@@ -4,7 +4,10 @@ All notable changes to the Python library are documented here. The format follow
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.2] - 2026-12-17
+
+Released with R 0.4.2, which fixes the CRAN check ERROR of R 0.4.1 with haven 2.6.0
+(#195; R only). Spec release 1.8.
 
 ### Added
 
@@ -20,8 +23,16 @@ All notable changes to the Python library are documented here. The format follow
   The forest plot uses a chart render callback (`survival_charts.py`) for CI bars and a
   log axis.
 
+- The `aws_ecs_express` target has new options `role_name_prefix`, `permissions_boundary`
+  and `public_ip` (tasks in public subnets, for VPCs without a NAT gateway), and declares a
+  container health check that probes with Python, as the Python image has no `curl`
+  (#179, #180).
+
 ### Changed
 
+- For ODA, the generated egress now includes the workspace session ports TCP 8800-8999 after
+  the IOM login port 8591 (#177). The Snowflake targets keep only the single-port endpoints
+  until port ranges are verified there (#188).
 - The `plotnine` extra now requires plotnine 0.15 or later (was 0.13). plotnine 0.13 and
   0.14 do not import with matplotlib 3.11, which `pip install "sashiny[plotnine]"` installs,
   and the worker-thread fix below relies on plotnine 0.15's figure creation. plotnine 0.15
@@ -29,6 +40,9 @@ All notable changes to the Python library are documented here. The format follow
 
 ### Fixed
 
+- A run on a SAS session that saspy returns dead now fails promptly with the startup
+  diagnostic, and the next run opens a fresh session (#183, #178). Before, the run stayed at
+  "running..." until its timeout.
 - plotnine charts render on worker threads on Windows and macOS (#171). They were saved
   through `pyplot.figure()`, which uses matplotlib's default GUI backend (`TkAgg` on Windows,
   `macosx` on macOS); that backend only works on the main thread, while Shiny and Streamlit
