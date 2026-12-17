@@ -1,5 +1,12 @@
 # SAShiny (development version)
 
+## Bug fixes
+
+* `.xpt` and `.sas7bdat` uploads no longer carry the `haven_meta` attribute
+  that haven 2.6.0 adds to every column, and no longer emit haven's
+  `zap_formats()` deprecation warning. With haven 2.6.0 this failed the
+  upload tests on every CRAN check flavour (#195).
+
 ## Demo
 
 * The demo app has a fifth tab, **Survival** (`examples/survival`):
