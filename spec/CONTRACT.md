@@ -1,6 +1,6 @@
 # SAShiny Contract Specification — Version 1
 
-Status: **Draft 1 (phase 1)**. Spec release: **1.7**. This document is normative for both the R package and the Python library.
+Status: **Draft 1 (phase 1)**. Spec release: **1.8**. This document is normative for both the R package and the Python library.
 
 R and Python MUST behave identically wherever both implement a feature. Four features are
 deliberately **Python only**, because the platform they target has no R runtime; R rejects them

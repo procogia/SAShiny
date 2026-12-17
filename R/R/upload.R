@@ -145,7 +145,15 @@
   if (ext %in% c("xpt", "sas7bdat")) {
     .sashiny_need("haven", "to read SAS data uploads")
     df <- if (identical(ext, "xpt")) haven::read_xpt(upload$path) else haven::read_sas(upload$path)
-    df <- as.data.frame(haven::zap_labels(haven::zap_formats(df)))
+    # haven 2.6.0 keeps SAS variable metadata in a `haven_meta` attribute that
+    # zap_formats() leaves in place, and deprecates zap_formats() for
+    # zap_meta(), which older haven versions lack (#195).
+    zap <- if (utils::packageVersion("haven") >= "2.6.0") {
+      getExportedValue("haven", "zap_meta")
+    } else {
+      haven::zap_formats
+    }
+    df <- as.data.frame(haven::zap_labels(zap(df)))
     return(list(df = df, all_text = FALSE))
   }
   .sashiny_upload_error("unsupported file type .", ext)

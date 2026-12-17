@@ -1,40 +1,31 @@
 ## Submission
 
-This is a new submission of SAShiny (version 0.4.1). SAShiny 0.1.0, 0.1.1 and
-0.1.6 were submitted in November 2026 and did not reach CRAN; this version
-replaces them.
+This is an update of SAShiny on CRAN, from 0.4.1 to 0.4.2. It fixes the check
+ERROR that 0.4.1 shows on every flavour since haven 2.6.0 was released on
+2026-12-02 (`test-upload.R`: uploaded columns kept haven's new `haven_meta`
+attribute).
 
-**Maintainer email change.** The maintainer is the same person, Mehar Pratap
-Singh. Earlier submissions used meharpsingh@gmail.com; from this version the
-maintainer address is meharpratap.singh@procogia.com. Both addresses belong to
-the maintainer, and the package was never on CRAN under the old one.
+* `.xpt` and `.sas7bdat` uploads now strip the metadata with
+  `haven::zap_meta()` when haven is 2.6.0 or later, and keep
+  `haven::zap_formats()` for older haven, which has no `zap_meta()`. This also
+  removes the `zap_formats()` deprecation warning from the check log.
+* A regression test checks that uploaded columns carry no `haven_meta`
+  attribute.
 
-Since 0.1.6 the R package and the companion Python library are released
-together with the same version number. The main additions are persistent
-background 'SAS' sessions, replay of recorded runs from a licensed 'SAS'
-system, registered third-party engines, data frame accessors and classed
-errors; see NEWS.md.
-
-Hard dependencies added since 0.1.6: 'callr' (one persistent background R
-session per 'SAS' connection, so a slow 'SAS' run never blocks the 'Shiny'
-app), 'cli' (classed error messages) and 'lifecycle' (deprecation of renamed
-functions). All are widely used and have no system requirements.
+Other changes since 0.4.1 are bug fixes and deployment-template options; see
+NEWS.md. There are no new dependencies.
 
 ## Test environments
 
-* Windows 11, R 4.6.1: `R CMD check --as-cran`.
-* GitHub Actions: ubuntu (R devel, release, oldrel-1, 4.1), macOS (release) and
-  Windows (release).
+* GitHub Actions: ubuntu (R devel, release, oldrel-1, 4.1), macOS (release)
+  and Windows (release).
+* R 4.3.3 on Ubuntu with haven 2.6.0 and with haven 2.5.4: the upload tests
+  pass with both.
 * win-builder (R-devel) and the macOS builder (R-release) before submission.
 
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
-
-* New submission.
-* "Possibly misspelled words in DESCRIPTION: PBC" may appear. It is the
-  correct legal suffix in 'Posit Software, PBC', used in the trademark
-  statement.
+0 errors | 0 warnings | 0 notes
 
 ## Downstream dependencies
 

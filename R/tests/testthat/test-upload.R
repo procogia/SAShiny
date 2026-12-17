@@ -154,6 +154,11 @@ test_that("xlsx and xpt uploads are read", {
   haven::write_xpt(df, file.path(dir, "adsl.xpt"))
   read <- .sashiny_read_upload(.sashiny_upload_file(file.path(dir, "adsl.xpt")), upload_spec)
   expect_identical(read$df$USUBJID, "S1")
+  # haven >= 2.6.0 stores SAS metadata in `haven_meta`; uploads must not carry it (#195)
+  for (col in names(read$df)) {
+    expect_null(attr(read$df[[col]], "haven_meta"), label = col)
+  }
+  expect_identical(read$df$TRTSDT, as.Date("2024-03-01"))
   bad <- file.path(dir, "bad.xlsx")
   writeLines("not a workbook", bad)
   expect_no_warning(
