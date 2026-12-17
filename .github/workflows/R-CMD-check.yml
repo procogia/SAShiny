@@ -1,14 +1,32 @@
 name: R-CMD-check
 
+# CRAN-like checks of the R package on every pull request that changes it.
+# Every check job runs .github/scripts/cran-check.R (`R CMD check --as-cran` with
+# NOT_CRAN=false), and the summary job posts one results table to the pull
+# request. See docs/HANDOFF.md ("CRAN checks").
+
 on:
   push:
     branches: [main]
-    paths: ["R/**", "spec/**", ".github/workflows/R-CMD-check.yml"]
+    paths: ["R/**", "spec/**", ".github/workflows/R-CMD-check.yml", ".github/scripts/**"]
   pull_request:
-    paths: ["R/**", "spec/**", ".github/workflows/R-CMD-check.yml"]
+    paths: ["R/**", "spec/**", ".github/workflows/R-CMD-check.yml", ".github/scripts/**"]
+  workflow_dispatch:
+
+# A new commit on a pull request cancels the run for the commit it replaces.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
+
+env:
+  GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+  R_KEEP_PKG_SOURCE: yes
+  # SAShiny has no Bioconductor dependencies; skipping the lookup avoids retired
+  # Bioconductor indexes breaking dependency resolution on old R versions.
+  PKG_USE_BIOCONDUCTOR: "false"
 
 jobs:
   R-CMD-check:
@@ -19,7 +37,9 @@ jobs:
       matrix:
         config:
           - {os: ubuntu-latest,  r: "devel", http-user-agent: "release"}
-          - {os: ubuntu-latest,  r: "release"}
+          # Also builds the PDF manual and runs CRAN's incoming checks that need
+          # the network (CRAN version and URL lookups).
+          - {os: ubuntu-latest,  r: "release", manual: true, remote: true}
           - {os: ubuntu-latest,  r: "oldrel-1"}
           # ggplot2 >= 4 needs S7 and 3.5.x pulls in Hmisc; neither installs on
           # R 4.1 (#132). ggplot2 and plotly (which needs it) are Suggests; this
@@ -27,12 +47,7 @@ jobs:
           - {os: ubuntu-latest,  r: "4.1", skip: "ggplot2|plotly"}
           - {os: macos-latest,   r: "release"}
           - {os: windows-latest, r: "release"}
-    env:
-      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      R_KEEP_PKG_SOURCE: yes
-      # SAShiny has no Bioconductor dependencies; skipping the lookup avoids retired
-      # Bioconductor indexes breaking dependency resolution on old R versions.
-      PKG_USE_BIOCONDUCTOR: "false"
+          - {os: windows-latest, r: "devel"}
     defaults:
       run:
         working-directory: R
@@ -48,7 +63,6 @@ jobs:
         id: deps
         if: matrix.config.skip != ''
         shell: Rscript {0}
-        working-directory: R
         run: |
           d <- read.dcf("DESCRIPTION", fields = c("Imports", "Suggests"))
           pk <- trimws(sub("[ (].*$", "", unlist(strsplit(paste(d[!is.na(d)], collapse = ","), ","))))
@@ -59,14 +73,136 @@ jobs:
         with:
           working-directory: R
           dependencies: ${{ matrix.config.skip != '' && '"hard"' || '"all"' }}
-          extra-packages: any::rcmdcheck ${{ steps.deps.outputs.pkgs }}
+          extra-packages: any::rcmdcheck any::jsonlite ${{ steps.deps.outputs.pkgs }}
           needs: check
-      - uses: r-lib/actions/check-r-package@v2
+      - name: Install LaTeX for the PDF manual
+        if: matrix.config.manual
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends texlive-latex-base \
+            texlive-latex-recommended texlive-fonts-recommended texlive-fonts-extra
+      - name: Check with CRAN's settings
+        shell: bash
         env:
+          CHECK_LABEL: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
+          CHECK_MANUAL: ${{ matrix.config.manual && 'true' || 'false' }}
+          CHECK_REMOTE: ${{ matrix.config.remote && 'true' || 'false' }}
           # The skipped Suggests are not installed on this job (#132).
           _R_CHECK_FORCE_SUGGESTS_: ${{ matrix.config.skip != '' && 'false' || 'true' }}
+        run: Rscript ../.github/scripts/cran-check.R . ../check-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.config.os }}-${{ matrix.config.r }}
+          path: check-results/
+          if-no-files-found: ignore
+      - name: Upload the check folder
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rcheck-${{ matrix.config.os }}-${{ matrix.config.r }}
+          path: R/check/*.Rcheck
+          if-no-files-found: ignore
+
+  # R-hub containers with R devel and CRAN's check settings already set in the
+  # image: the Fedora setup CRAN checks on, and CRAN's check with only hard
+  # dependencies available (Suggests missing), which every test and example
+  # must survive.
+  rhub:
+    runs-on: ubuntu-latest
+    name: ${{ matrix.config.label }}
+    container:
+      image: ${{ matrix.config.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - {label: "fedora-gcc (R devel, R-hub)", image: "ghcr.io/r-hub/containers/gcc16:latest"}
+          - {label: "no Suggests (R devel, R-hub)", image: "ghcr.io/r-hub/containers/nosuggests:latest"}
+    defaults:
+      run:
+        working-directory: R
+    steps:
+      - uses: actions/checkout@v4
+      - name: Platform
+        run: |
+          grep PRETTY_NAME /etc/os-release || true
+          R --version | head -n 1
+      - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           working-directory: R
-          upload-snapshots: true
-          build_args: 'c("--no-manual", "--compact-vignettes=gs+qpdf")'
-          error-on: '"warning"'
+          extra-packages: any::rcmdcheck any::jsonlite
+          needs: check
+      - name: Check with CRAN's settings
+        env:
+          CHECK_LABEL: ${{ matrix.config.label }}
+        run: Rscript ../.github/scripts/cran-check.R . ../check-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-rhub-${{ strategy.job-index }}
+          path: check-results/
+          if-no-files-found: ignore
+      - name: Upload the check folder
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rcheck-rhub-${{ strategy.job-index }}
+          path: R/check/*.Rcheck
+          if-no-files-found: ignore
+
+  # Report only: a broken external link or a new word must not block a merge.
+  url-spelling:
+    runs-on: ubuntu-latest
+    name: URLs and spelling (report only)
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::urlchecker
+            any::spelling
+            any::jsonlite
+      - name: Check URLs and spelling
+        run: Rscript .github/scripts/cran-extras.R R check-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-url-spelling
+          path: check-results/
+          if-no-files-found: ignore
+
+  summary:
+    needs: [R-CMD-check, rhub, url-spelling]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    name: CRAN check summary
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: check-results
+          merge-multiple: true
+      - uses: actions/github-script@v7
+        env:
+          SUMMARY_JOB_NAME: CRAN check summary
+        with:
+          script: |
+            const summary = require('./.github/scripts/check-summary.js');
+            await summary({
+              github, context, core,
+              resultsDir: 'check-results',
+              // Mentioned in the pull request comment when a check fails.
+              notify: '@love-procogia @shreya-sharma-procogia @igor-procogia',
+            });

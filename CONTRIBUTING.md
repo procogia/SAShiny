@@ -23,6 +23,13 @@ Write the expected output **by hand** from CONTRACT.md, then run
 `uv run --no-project --python 3.12 --with jsonschema --with pyyaml python spec/tools/check_spec.py`.
 Never generate expected files from an implementation.
 
+## CRAN checks on pull requests
+
+A pull request that changes the R package runs `R CMD check --as-cran` on Ubuntu, macOS, Windows and
+two R-hub containers (Fedora with R devel, and no Suggests installed), and posts a results table as a
+comment. An ERROR or WARNING on any platform must be fixed before merging. See "CRAN checks" in
+[`docs/HANDOFF.md`](docs/HANDOFF.md).
+
 ## Live checks
 
 Live tests need a real, licensed SAS session and are skipped everywhere else (CI, CRAN, PyPI). Set

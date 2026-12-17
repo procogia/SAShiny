@@ -61,6 +61,28 @@ R CMD build R && R CMD check --as-cran SAShiny_*.tar.gz
 cd Python && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
 
+## CRAN checks
+
+Every pull request that changes `R/`, `spec/` or the check scripts runs CRAN-like checks
+(`.github/workflows/R-CMD-check.yml`). Each job builds the tarball and runs
+`R CMD check --as-cran` with `NOT_CRAN=false` through `.github/scripts/cran-check.R`, so tests that
+call `skip_on_cran()` skip as they do on CRAN.
+
+| Job | What it adds |
+|---|---|
+| Ubuntu: R devel, release, oldrel-1, 4.1 | Ubuntu R release also builds the PDF manual and runs CRAN's incoming checks that need the network |
+| macOS: R release | CRAN checks macOS on R release and oldrel only |
+| Windows: R release and devel | |
+| `fedora-gcc (R devel, R-hub)` | R-hub container with Fedora, R devel and CRAN's check settings |
+| `no Suggests (R devel, R-hub)` | Only hard dependencies installed: every test and example must skip cleanly without its Suggests |
+| URLs and spelling (report only) | `urlchecker` and `spelling` (`inst/WORDLIST`); never fails |
+
+The **CRAN check summary** job posts one results table to the pull request (PASS / NOTE / WARNING /
+FAIL per platform, with the messages). When a check fails, the comment mentions @love-procogia,
+@shreya-sharma-procogia and @igor-procogia (set in the workflow's `notify`). An ERROR or WARNING fails
+the check; NOTEs do not, but CRAN expects each one fixed or explained in `R/cran-comments.md`.
+A new commit on a pull request cancels the run for the commit it replaces.
+
 ## Release checklist (lockstep versions, spec section 11)
 
 The R package and the Python library always ship the same version.
@@ -72,8 +94,10 @@ The R package and the Python library always ship the same version.
 3. Run `python spec/tools/check_versions.py` (CI runs it in the `spec` workflow) and all three gates.
 4. Move the NEWS.md / CHANGELOG.md entries under the new version heading; update `R/cran-comments.md`.
 5. Tag both: `r-v<version>` and `py-v<version>`. Publish TestPyPI, then PyPI (Trusted Publishing).
-6. Submit to CRAN unless an earlier submission is still within CRAN's update interval; then queue it
-   and note the queued version here.
+6. Submit to CRAN only when the release pull request's CRAN check summary shows no ERROR or WARNING
+   and every NOTE is explained in `R/cran-comments.md`, and unless an earlier submission is still
+   within CRAN's update interval ("no more than every 1–2 months"); then queue it and note the queued
+   version here.
 
 
 
